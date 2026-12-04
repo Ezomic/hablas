@@ -143,8 +143,7 @@ const marked = computed(() => {
                                 ? 'font-semibold underline decoration-red-600 decoration-wavy'
                                 : ''
                         "
-                        >{{ item.word }}</span
-                    >{{ ' ' }}
+                        >{{ item.word }}</span>{{ ' ' }}
                 </template>
             </p>
             <p
