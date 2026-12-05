@@ -45,6 +45,43 @@ it('exposes pushEnabled as true once a subscription exists', function () {
         ->assertInertia(fn ($page) => $page->where('pushEnabled', true));
 });
 
+it('accepts the push services browsers hand out', function (string $endpoint) {
+    $this->actingAs(User::factory()->create())
+        ->postJson(route('push-subscriptions.store'), [
+            'endpoint' => $endpoint,
+            'keys' => ['p256dh' => 'p256dh-key', 'auth' => 'auth-token'],
+        ])
+        ->assertOk();
+})->with([
+    'chrome' => 'https://fcm.googleapis.com/fcm/send/abc123',
+    'firefox' => 'https://updates.push.services.mozilla.com/wpush/v2/abc123',
+    'edge' => 'https://wns2-db5p.notify.windows.com/w/?token=abc123',
+    'safari' => 'https://web.push.apple.com/abc123',
+]);
+
+it('rejects an endpoint that is not a browser push service', function (string $endpoint) {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->postJson(route('push-subscriptions.store'), [
+            'endpoint' => $endpoint,
+            'keys' => ['p256dh' => 'p256dh-key', 'auth' => 'auth-token'],
+        ])
+        ->assertInvalid(['endpoint']);
+
+    expect(PushSubscription::query()->count())->toBe(0);
+})->with([
+    'loopback' => 'http://127.0.0.1:8080/hook',
+    'loopback over https' => 'https://127.0.0.1/hook',
+    'localhost' => 'https://localhost/hook',
+    'plain http push service' => 'http://fcm.googleapis.com/fcm/send/abc123',
+    'push service on another port' => 'https://fcm.googleapis.com:8443/fcm/send/abc123',
+    'credentials before the host' => 'https://fcm.googleapis.com@127.0.0.1/hook',
+    'lookalike suffix' => 'https://fcm.googleapis.com.evil.example/abc123',
+    'internal host' => 'https://metadata.internal/latest',
+    'not a url' => 'not-a-url',
+]);
+
 it('rejects a subscription request missing keys', function () {
     $user = User::factory()->create();
 
