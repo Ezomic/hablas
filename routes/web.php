@@ -7,7 +7,6 @@ use App\Http\Controllers\CreditsController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PracticeController;
-use App\Http\Controllers\TtsPreviewController;
 use App\Http\Controllers\WebManifestController;
 use App\Http\Middleware\EnsurePlacementTestCompleted;
 use App\Http\Middleware\HandleAppearance;
@@ -36,9 +35,6 @@ Route::get('manifest.webmanifest', WebManifestController::class)
         HandleInertiaRequests::class,
     ])
     ->name('manifest');
-
-// Temporary, removed in HAB-109 PR 1. No nav link, reachable by URL only.
-Route::get('voice-test', TtsPreviewController::class)->middleware('auth')->name('tts-preview');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('continue', ContinueController::class)

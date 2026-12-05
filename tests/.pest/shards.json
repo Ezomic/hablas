@@ -163,7 +163,6 @@
         "Tests\\Feature\\SubmitWeeklyReflectionTest": 0.0128,
         "Tests\\Feature\\SwitchCurrentLanguageTest": 0.0298,
         "Tests\\Feature\\TextNormalizerResolverTest": 0.0353,
-        "Tests\\Feature\\TtsPreviewTest": 0.0694,
         "Tests\\Feature\\TypedRecallTest": 0.4306,
         "Tests\\Feature\\TypingSupportTest": 0.0544,
         "Tests\\Feature\\UnitFlowTest": 0.1649,

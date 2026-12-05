@@ -149,6 +149,28 @@ it('records a graded attempt', function () {
         ->and($attempt->answers)->toBe(['a', 'c', 'e', 'x']);
 });
 
+it('refuses an attempt on a story above the reading level', function () {
+    setReadingLevel($this->user, $this->spanish, CefrLevel::A1, CefrSubLevel::A1_3);
+    $story = readingPassage($this->spanish, CefrLevel::B2);
+
+    $this->actingAs($this->user)
+        ->postJson(route('reading.attempts.store', $story), ['answers' => ['a', 'c', 'e', 'g']])
+        ->assertNotFound();
+
+    expect(ReadingAttempt::query()->exists())->toBeFalse();
+});
+
+it('refuses an attempt on a story in another language', function () {
+    $portuguese = Language::query()->where('code', 'pt')->sole();
+    $story = readingPassage($portuguese);
+
+    $this->actingAs($this->user)
+        ->postJson(route('reading.attempts.store', $story), ['answers' => ['a', 'c', 'e', 'g']])
+        ->assertNotFound();
+
+    expect(ReadingAttempt::query()->exists())->toBeFalse();
+});
+
 it('rejects answers that are not a list', function () {
     $passage = readingPassage($this->spanish);
 
