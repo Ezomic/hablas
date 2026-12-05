@@ -178,17 +178,22 @@ it('keeps the passkeys, two-factor and sessions of an account whose address was 
         ->and(DB::table('sessions')->where('id', $session)->exists())->toBeTrue();
 });
 
-it('revokes the local ways in when the account belonged to another ID user', function () {
+it('refuses an ID user whose email is on an account linked to another ID user', function () {
     $user = User::factory()->withTwoFactor()->create(['email' => 'learner@example.com', 'idp_id' => '7']);
     addPasskey($user);
     storeSession($user);
     $rememberToken = (string) $user->remember_token;
 
-    idCallback('learner@example.com', '42');
+    // id-client 0.4.3 (ID-115) answers 403 rather than re-linking the row.
+    idCallback('learner@example.com', '42')->assertForbidden();
 
-    $this->assertAuthenticatedAs($user);
-    expect($user->fresh()?->idp_id)->toBe('42');
-    expectLocalSignInsRevoked($user, $rememberToken);
+    $this->assertGuest();
+    $user->refresh();
+    expect($user->idp_id)->toBe('7')
+        ->and($user->passkeys()->count())->toBe(1)
+        ->and($user->two_factor_secret)->not->toBeNull()
+        ->and($user->remember_token)->toBe($rememberToken)
+        ->and(DB::table('sessions')->where('user_id', $user->id)->count())->toBe(1);
 });
 
 it('marks the address of a user ID provisions as proven', function () {
