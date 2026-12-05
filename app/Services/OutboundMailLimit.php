@@ -29,9 +29,12 @@ final class OutboundMailLimit
 
     /**
      * Left free for sign-in codes and anything else that sends inline and
-     * cannot simply be retried later.
+     * cannot simply be retried later. It is also all the code mail the whole
+     * app may send per window: the per-user and per-address limits never trip
+     * for someone holding several free accounts, and anything past the
+     * provider cap is refused for every app sharing the sender.
      */
-    public const INTERACTIVE_RESERVE = 2;
+    public const INTERACTIVE_RESERVE = 3;
 
     public const RATE_LIMITER = 'outbound-bulk-mail';
 

@@ -10,6 +10,7 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Enums\EmailCodePurpose;
 use App\Http\Requests\Auth\LoginCodeRequest;
 use App\Models\User;
+use App\Services\OutboundMailLimit;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -106,18 +107,26 @@ class FortifyServiceProvider extends ServiceProvider
 
         // Sending mail is expensive and the code is a secret being pushed to an
         // inbox, so requesting one is throttled harder than verifying it. Keyed
-        // by user id when re-confirming (that route has no email field) and by
-        // the submitted address when signing in.
+        // by user id alone when signed in (re-confirming and the verification
+        // link have no email field, and a new IP must not buy more mail) and by
+        // the submitted address plus IP when signing in. On top of that, the
+        // whole app shares one budget under the provider cap; see OutboundMailLimit.
         RateLimiter::for('login-code', function (Request $request) {
             $authId = $request->user()?->getAuthIdentifier();
-            $identifier = is_scalar($authId) ? (string) $authId : Str::lower($request->string('email')->value());
-            $throttleKey = Str::transliterate($identifier.'|'.$request->ip());
+            $throttleKey = is_scalar($authId)
+                ? 'user:'.$authId
+                : Str::transliterate(Str::lower($request->string('email')->value()).'|'.$request->ip());
 
             return [
                 Limit::perMinute(3)->by($throttleKey),
                 Limit::perHour(10)->by($throttleKey),
+                Limit::perMinutes(OutboundMailLimit::WINDOW_MINUTES, OutboundMailLimit::INTERACTIVE_RESERVE)->by('code-mail'),
             ];
         });
+
+        // Signing up is free and needs no proof of the address, and every
+        // account is another key for the per-user code limits.
+        RateLimiter::for('register', fn (Request $request) => Limit::perHour(5)->by((string) $request->ip()));
 
         // The confirm route checks a six-digit code, not a password, so it gets
         // the same budget as signing in. Keyed by user alone, since the route
