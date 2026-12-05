@@ -46,7 +46,12 @@ final class WritingExerciseController extends Controller
         StoreWritingAttemptRequest $request,
         WritingExercise $writingExercise,
         RecordWritingAttempt $recordWritingAttempt,
+        GetCurrentLanguage $getCurrentLanguage,
     ): JsonResponse {
+        $language = $getCurrentLanguage->handle($this->currentUser());
+
+        abort_if($language === null || $writingExercise->language_id !== $language->id, 404);
+
         $result = $recordWritingAttempt->handle(
             $this->currentUser(),
             $writingExercise,

@@ -73,15 +73,7 @@ final class ReadingExerciseController extends Controller
         SpeechClipResolver $speechClipResolver,
         SpeechVoices $speechVoices,
     ): Response {
-        $user = $this->currentUser();
-        $language = $getCurrentLanguage->handle($user);
-
-        abort_if(
-            $language === null
-                || $readingPassage->language_id !== $language->id
-                || ! in_array($readingPassage->cefr_level->value, $this->readableLevels($user, $language, $getUserSkillLevels), true),
-            404,
-        );
+        $language = $this->readableLanguageOrAbort($readingPassage, $getCurrentLanguage, $getUserSkillLevels);
 
         return Inertia::render('reading/Show', [
             'passage' => [
@@ -109,7 +101,11 @@ final class ReadingExerciseController extends Controller
         StoreReadingAttemptRequest $request,
         ReadingPassage $readingPassage,
         RecordReadingAttempt $recordReadingAttempt,
+        GetCurrentLanguage $getCurrentLanguage,
+        GetUserSkillLevels $getUserSkillLevels,
     ): JsonResponse {
+        $this->readableLanguageOrAbort($readingPassage, $getCurrentLanguage, $getUserSkillLevels);
+
         $result = $recordReadingAttempt->handle(
             $this->currentUser(),
             $readingPassage,
@@ -121,6 +117,24 @@ final class ReadingExerciseController extends Controller
             'correct' => collect($readingPassage->questions)->pluck('correct_answer')->values(),
             'milestone' => $result['milestone'],
         ]);
+    }
+
+    private function readableLanguageOrAbort(
+        ReadingPassage $readingPassage,
+        GetCurrentLanguage $getCurrentLanguage,
+        GetUserSkillLevels $getUserSkillLevels,
+    ): Language {
+        $user = $this->currentUser();
+        $language = $getCurrentLanguage->handle($user);
+
+        abort_if(
+            $language === null
+                || $readingPassage->language_id !== $language->id
+                || ! in_array($readingPassage->cefr_level->value, $this->readableLevels($user, $language, $getUserSkillLevels), true),
+            404,
+        );
+
+        return $language;
     }
 
     /**
