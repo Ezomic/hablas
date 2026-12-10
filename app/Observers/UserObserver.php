@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace App\Observers;
 
-use App\Models\LoginCode;
+use App\Actions\Auth\RevokeLocalSignIns;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
-use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Date;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class UserObserver
 {
@@ -54,38 +51,11 @@ class UserObserver
             return;
         }
 
-        $this->revokeLocalSignIns($user);
+        // Deleting the sessions cannot end the callback's own sign-in: this runs
+        // while id-client saves the user, before Auth::login, and login moves
+        // the session to a fresh id that is only written when the request ends.
+        app(RevokeLocalSignIns::class)->handle($user);
 
         $user->forceFill(['email_verified_at' => Date::now()]);
-    }
-
-    /**
-     * An outstanding code may have gone to an inbox the row held before, so it
-     * goes too. Deleting the sessions cannot end the callback's own sign-in:
-     * this runs while id-client saves the user, before Auth::login, and login
-     * moves the session to a fresh id that is only written when the request ends.
-     */
-    private function revokeLocalSignIns(User $user): void
-    {
-        $user->passkeys()->delete();
-
-        LoginCode::query()
-            ->where('user_id', $user->id)
-            ->whereNull('consumed_at')
-            ->update(['consumed_at' => Date::now()]);
-
-        $connection = Config::get('session.connection');
-
-        DB::connection(is_string($connection) ? $connection : null)
-            ->table(Config::string('session.table'))
-            ->where('user_id', $user->id)
-            ->delete();
-
-        $user->forceFill([
-            'two_factor_secret' => null,
-            'two_factor_recovery_codes' => null,
-            'two_factor_confirmed_at' => null,
-            'remember_token' => Str::random(60),
-        ]);
     }
 }
